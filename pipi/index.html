@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <title>Управление растениями</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h2 { color: #333; }
+        table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        input, select, button { padding: 5px; margin: 2px; }
+        .actions { white-space: nowrap; }
+        .search-box { margin-bottom: 15px; }
+        #editForm { margin-top: 20px; padding: 15px; border: 1px solid #ccc; background: #f9f9f9; display: none; }
+        .error { color: red; }
+    </style>
+    <script>
+        function loadPlants() {
+            var searchTerm = document.getElementById('searchTerm').value || '';
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', 'get_plants.asp?search=' + encodeURIComponent(searchTerm), true);
+            xhr.onreadystatechange = function () {
+                if (xhr.readyState === 4) {
+                    if (xhr.status === 200) {
+                        document.getElementById('plantTableContainer').innerHTML = xhr.responseText;
+                    } else {
+                        alert('Ошибка загрузки данных');
+                    }
+                }
+            };
+            xhr.send();
+        }
+
+        function resetSearch() {
+            document.getElementById('searchTerm').value = '';
+            loadPlants();
+        }
+
+        function showEditForm(id, name, ripening, season) {
+            document.getElementById('plantId').value = id || '';
+            document.getElementById('plantName').value = name || '';
+            document.getElementById('ripeningDays').value = ripening || '';
+            document.getElementById('season').value = season || 'Весна';
+
+            document.getElementById('formTitle').innerText = id ? 'Редактировать растение' : 'Добавить растение';
+            document.getElementById('editForm').style.display = 'block';
+        }
+
+        function savePlant() {
+            var id = document.getElementById('plantId').value;
+            var name = document.getElementById('plantName').value.trim();
+            var ripening = document.getElementById('ripeningDays').value.trim();
+            var season = document.getElementById('season').value;
+
+            // Валидация на клиенте
+            if (!name) {
+                alert('Введите название растения');
+                return false;
+            }
+            
+            if (name.length > 255) {
+                alert('Название слишком длинное (максимум 255 символов)');
+                return false;
+            }
+            
+            if (!ripening || isNaN(ripening) || ripening < 1) {
+                alert('Введите корректный срок созревания (число больше 0)');
+                return false;
+            }
+            
+            // ДОБАВЬТЕ эту проверку на клиенте
+            if (parseInt(ripening) > 180) {
+                alert('Срок созревания не должен превышать 180 дней');
+                return false;
+            }
+            
+            if (season.length > 50) {
+                alert('Название сезона слишком длинное (максимум 50 символов)');
+                return false;
+            }
+
+            var params = "id=" + encodeURIComponent(id) +
+                         "&name=" + encodeURIComponent(name) +
+                         "&ripening=" + encodeURIComponent(ripening) +
+                         "&season=" + encodeURIComponent(season);
+
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', 'save_plant.asp', true);
+            xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+            xhr.onreadystatechange = function () {
+                if (xhr.readyState === 4) {
+                    if (xhr.status === 200) {
+                        var response = xhr.responseText.trim();
+                        if (response === "SUCCESS") {
+                            document.getElementById('editForm').style.display = 'none';
+                            document.getElementById('plantForm').reset();
+                            loadPlants();
+                            alert('Данные успешно сохранены');
+                        } else {
+                            alert('Ошибка: ' + response);
+                        }
+                    } else {
+                        alert('Ошибка при сохранении: ' + xhr.status);
+                    }
+                }
+            };
+            xhr.send(params);
+            return false;
+        }
+
+        window.onload = function () {
+            loadPlants();
+            document.getElementById('plantForm').onsubmit = function(e) {
+                e.preventDefault();
+                savePlant();
+                return false;
+            };
+        };
+    </script>
+</head>
+<body>
+
+<h2>Растения</h2>
+
+<div class="search-box">
+    <input type="text" id="searchTerm" placeholder="Поиск по названию..." style="width:250px;">
+    <button onclick="loadPlants()">Искать</button>
+    <button onclick="resetSearch()">Сбросить</button>
+    <button onclick="showEditForm()">Добавить новое растение</button>
+</div>
+
+<div id="plantTableContainer">
+    <!-- Данные загрузятся сюда -->
+</div>
+
+<div id="editForm">
+    <h3 id="formTitle">Добавить растение</h3>
+    <form id="plantForm">
+        <input type="hidden" id="plantId" name="id">
+        Название: <input type="text" id="plantName" name="name" required maxlength="255"><br><br>
+        Срок созревания (дней): <input type="number" id="ripeningDays" name="ripening" min="1" max="180" required><br><br>
+        Сезон: 
+        <select id="season" name="season">
+            <option value="Весна">Весна</option>
+            <option value="Лето">Лето</option>
+            <option value="Осень">Осень</option>
+            <option value="Зима">Зима</option>
+        </select><br><br>
+        <button type="button" onclick="savePlant()">Сохранить</button>
+        <button type="button" onclick="document.getElementById('editForm').style.display='none'">Отмена</button>
+    </form>
+</div>
+
+</body>
+</html>
